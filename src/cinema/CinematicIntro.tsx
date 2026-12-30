@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { ArrowDownRight, Download, RotateCcw, Sparkles } from 'lucide-react';
+import { ArrowDownRight, Download, RotateCcw, Sparkles, Volume2, VolumeX } from 'lucide-react';
 import { CORRIDOR_IMAGES, PROFILE } from '../data/portfolio';
 import {
   buildHarshCutoutPlate,
@@ -134,10 +134,42 @@ export default function CinematicIntro({
   const [settled, setSettled] = useState(false);
   const [letterboxOpen, setLetterboxOpen] = useState(false);
   const [mouseNorm, setMouseNorm] = useState({ x: 0, y: 0 });
+  const [soundEnabled, setSoundEnabled] = useState(false);
 
+  const audioRef = useRef<HTMLAudioElement | null>(null);
   const skipRequestedRef = useRef(false);
   const seekTimeRef = useRef<number | null>(null);
   const clockStartRef = useRef<number>(0);
+
+  const toggleSound = () => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    if (soundEnabled) {
+      audio.pause();
+      setSoundEnabled(false);
+    } else {
+      const elapsed = (performance.now() - clockStartRef.current) / 1000;
+      if (elapsed >= 0 && elapsed < T_HERO_REVEAL + 2.0) {
+        audio.currentTime = Math.min(elapsed, 17.4);
+      } else {
+        audio.currentTime = 0;
+      }
+      audio.play().catch(() => {});
+      setSoundEnabled(true);
+    }
+  };
+
+  // Sync audio cleanly on Replay / Skip
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    if (soundEnabled && !settled) {
+      audio.currentTime = 0;
+      audio.play().catch(() => {});
+    } else if (settled) {
+      audio.pause();
+    }
+  }, [replayTrigger, settled, soundEnabled]);
 
   // Track mouse for live specular sheen after title lands
   useEffect(() => {
@@ -755,7 +787,10 @@ export default function CinematicIntro({
       {/* Smooth dark gradient transition into the rest of the portfolio */}
       <div className="hero-bottom-fade" style={{ opacity: settled ? 1 : 0, transition: 'opacity 0.6s ease' }} />
 
-      {/* Progress & Skip Controls during Intro */}
+      {/* Synchronized cinematic soundtrack (user-toggled for browser autoplay compliance) */}
+      <audio ref={audioRef} src="/assets/cinema-intro.mp3" preload="auto" />
+
+      {/* Progress & Skip/Sound Controls during Intro */}
       {!settled && (
         <>
           <div className="intro-progress-wrap">
@@ -764,9 +799,21 @@ export default function CinematicIntro({
               <div ref={progressFillRef} className="intro-progress-fill" style={{ width: '0%' }} />
             </div>
           </div>
-          <button type="button" onClick={handleSkip} className="skip-intro-btn">
-            Skip intro
-          </button>
+          <div style={{ position: 'absolute', right: 'clamp(18px, 3vw, 38px)', bottom: 'clamp(14px, 2.6vh, 30px)', zIndex: 25, display: 'flex', gap: 10 }}>
+            <button
+              type="button"
+              onClick={toggleSound}
+              className="skip-intro-btn"
+              style={{ position: 'static', display: 'inline-flex', alignItems: 'center', gap: 7 }}
+              aria-label={soundEnabled ? 'Mute intro audio' : 'Enable intro audio'}
+            >
+              {soundEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
+              <span>{soundEnabled ? 'Sound on' : 'Sound'}</span>
+            </button>
+            <button type="button" onClick={handleSkip} className="skip-intro-btn" style={{ position: 'static' }}>
+              Skip intro
+            </button>
+          </div>
         </>
       )}
     </section>
