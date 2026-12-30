@@ -361,10 +361,10 @@ export default function CinematicIntro({
     bgCanvas.width = 1024;
     bgCanvas.height = 512;
     const bctx = bgCanvas.getContext('2d')!;
-    const bgrad = bctx.createRadialGradient(540, 240, 30, 512, 256, 620);
-    bgrad.addColorStop(0.0, '#ea1e26');
-    bgrad.addColorStop(0.45, '#d4121a');
-    bgrad.addColorStop(0.85, '#8f0a10');
+    const bgrad = bctx.createRadialGradient(480, 256, 40, 512, 256, 680);
+    bgrad.addColorStop(0.0, '#f0222b');
+    bgrad.addColorStop(0.5, '#d4121a');
+    bgrad.addColorStop(0.88, '#8f0a10');
     bgrad.addColorStop(1.0, '#4d0407');
     bctx.fillStyle = bgrad;
     bctx.fillRect(0, 0, 1024, 512);
@@ -375,53 +375,98 @@ export default function CinematicIntro({
       transparent: true,
       opacity: 0,
     });
-    const backdrop = new THREE.Mesh(new THREE.PlaneGeometry(90, 52), backdropMat);
-    backdrop.position.set(0, 0, -7.2);
+    const backdrop = new THREE.Mesh(new THREE.PlaneGeometry(140, 120), backdropMat);
+    backdrop.position.set(0, 0, -5.0);
     scene.add(backdrop);
 
-    // Cinema Lighting Rig
-    const ambient = new THREE.AmbientLight(0xffffff, 0.85);
+    // Cinema Lighting Rig — bright even front fill so H-A-R-S-H & bevels read crystal clear
+    const ambient = new THREE.AmbientLight(0xffffff, 0.95);
     scene.add(ambient);
 
-    const keyLight = new THREE.DirectionalLight(0xffffff, 2.55);
-    keyLight.position.set(3, 6, 20);
+    const keyLight = new THREE.DirectionalLight(0xffffff, 2.5);
+    keyLight.position.set(2, 5, 22);
     scene.add(keyLight);
 
-    // Warm crimson bounce rim lights to tint beveled edges red like Notion 6-title.png
-    const redRimL = new THREE.PointLight(0xff2b33, 20, 46);
-    redRimL.position.set(-15, -3, 4);
+    // Subtle crimson inner bounce lights placed evenly behind both left H and right PORTFOLIO
+    const redRimL = new THREE.PointLight(0xff2b33, 24, 48);
+    redRimL.position.set(-12, 0, -2.5);
     scene.add(redRimL);
 
+    const redRimC = new THREE.PointLight(0xff222a, 18, 42);
+    redRimC.position.set(-4, 0, -2.0);
+    scene.add(redRimC);
+
     const redRimR = new THREE.PointLight(0xff2b33, 18, 46);
-    redRimR.position.set(15, 3, 3);
+    redRimR.position.set(14, 2, 3);
     scene.add(redRimR);
 
     // Sweeping specular gleam light that drags across the metal face
-    const sweepLight = new THREE.PointLight(0xfff1cc, 30, 44);
-    sweepLight.position.set(-18, 2, 10);
+    const sweepLight = new THREE.PointLight(0xfff1cc, 30, 48);
+    sweepLight.position.set(-18, 2, 12);
     scene.add(sweepLight);
 
-    // Smooth single continuous cubic spline camera flight!
-    // Starts centered looking straight down the glowing project-lined corridor -> glides past artwork -> rises out through HARSH -> frames HARSH PORTFOLIO wide!
-    const camSpline = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(corrCenterX, 0.0, -3.0),     // inside mouth looking straight down corridor
-      new THREE.Vector3(corrCenterX, 0.05, -20.0),   // flying deep past glowing project walls
-      new THREE.Vector3(corrCenterX, 0.15, -9.0),    // pulling back out toward bevels
-      new THREE.Vector3(corrCenterX * 0.3, 2.2, 6.2),// rising over metallic bevels
-      new THREE.Vector3(0.2, 0.6, 17.8),             // tilting straight onto full title
-      new THREE.Vector3(0.0, 0.0, 26.2),             // bold, wide landed frame
-    ]);
+    // Helper: compute exact camera Z so title ALWAYS fits with clean margin on ANY device/aspect
+    const getResponsiveLayout = () => {
+      const aspect = Math.max(0.35, camera.aspect || 16 / 9);
+      const isPortrait = aspect < 1.05;
+      const vFovRad = THREE.MathUtils.degToRad(camera.fov);
+      const tanHalfFov = Math.tan(vFovRad / 2);
 
-    const lookSpline = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(corrCenterX, 0.0, -38.0),
-      new THREE.Vector3(corrCenterX, 0.0, -44.0),
-      new THREE.Vector3(corrCenterX, 0.0, -28.0),
-      new THREE.Vector3(0.0, -0.15, -2.0),
-      new THREE.Vector3(0.0, 0.0, -1.0),
-      new THREE.Vector3(0.0, 0.0, -1.0),
-    ]);
+      // Horizontal lockup on desktop/landscape; stacked bold lockup on portrait Android!
+      const lockupW = isPortrait
+        ? Math.max(harshPlate.plateWidth, portfolioObj.totalWidth)
+        : totalW;
+      const lockupH = isPortrait ? harshPlate.plateHeight * 2.55 : harshPlate.plateHeight;
 
-    // Resize handler
+      const margin = isPortrait ? 0.88 : 0.86;
+      const zForW = lockupW / 2 / (tanHalfFov * aspect * margin);
+      const zForH = lockupH / 2 / (tanHalfFov * 0.65);
+      const landZ = Math.max(26.2, zForW, zForH);
+
+      return { isPortrait, landZ };
+    };
+
+    const layoutTitleAt = (isPortrait: boolean) => {
+      if (isPortrait) {
+        harshPlate.group.position.set(0, harshPlate.plateHeight * 0.68, 0);
+        portfolioObj.group.position.set(
+          -portfolioObj.totalWidth / 2,
+          -harshPlate.plateHeight * 0.68,
+          0
+        );
+      } else {
+        harshPlate.group.position.set(-totalW / 2 + harshPlate.plateWidth / 2, 0, 0);
+        portfolioObj.group.position.set(
+          harshPlate.group.position.x + harshPlate.plateWidth / 2 + spacing,
+          0,
+          0
+        );
+      }
+    };
+
+    const buildSplines = (landZ: number) => ({
+      cam: new THREE.CatmullRomCurve3([
+        new THREE.Vector3(corrCenterX, 0.0, -3.0),     // inside mouth looking straight down corridor
+        new THREE.Vector3(corrCenterX, 0.05, -20.0),   // flying deep past glowing project walls
+        new THREE.Vector3(corrCenterX, 0.15, -9.0),    // pulling back out toward bevels
+        new THREE.Vector3(corrCenterX * 0.25, 2.0, Math.min(8.5, landZ * 0.28)),
+        new THREE.Vector3(0.0, 0.4, landZ * 0.72),     // tilting straight onto full title
+        new THREE.Vector3(0.0, 0.0, landZ),            // responsive centered landed frame!
+      ]),
+      look: new THREE.CatmullRomCurve3([
+        new THREE.Vector3(corrCenterX, 0.0, -38.0),
+        new THREE.Vector3(corrCenterX, 0.0, -44.0),
+        new THREE.Vector3(corrCenterX, 0.0, -28.0),
+        new THREE.Vector3(0.0, -0.1, -2.0),
+        new THREE.Vector3(0.0, 0.0, -1.0),
+        new THREE.Vector3(0.0, 0.0, -1.0),
+      ]),
+    });
+
+    let layout = getResponsiveLayout();
+    let splines = buildSplines(layout.landZ);
+
+    // Resize handler — recalculates layout & camera Z cleanly on rotation/resize!
     const resize = () => {
       if (!stageRef.current) return;
       const w = stageRef.current.clientWidth;
@@ -429,6 +474,9 @@ export default function CinematicIntro({
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
+      layout = getResponsiveLayout();
+      splines = buildSplines(layout.landZ);
+      layoutTitleAt(layout.isPortrait);
     };
     resize();
     window.addEventListener('resize', resize);
@@ -530,8 +578,8 @@ export default function CinematicIntro({
           : Math.min(1, (t - T_CORRIDOR_START) / (T_TITLE_LAND - T_CORRIDOR_START));
       const easedFlight = easeInOutQuart(flightP);
 
-      const camPos = camSpline.getPoint(easedFlight);
-      const lookTarget = lookSpline.getPoint(easedFlight);
+      const camPos = splines.cam.getPoint(easedFlight);
+      const lookTarget = splines.look.getPoint(easedFlight);
       camera.position.copy(camPos);
       camera.lookAt(lookTarget);
 
@@ -540,11 +588,11 @@ export default function CinematicIntro({
       endWallMat.color.set('#ffeab0').multiplyScalar(0.35 + endFade * 1.15);
 
       // Corridor fades cleanly away once camera exits past the HARSH plate
-      const showCorridor = easedFlight < 0.78;
+      const showCorridor = easedFlight < 0.72;
       corridorGroup.visible = showCorridor;
 
       // Backdrop turns smoothly from black corridor -> rich #D4121A crimson!
-      const redReveal = smoothstep(0.42, 0.88, easedFlight);
+      const redReveal = smoothstep(0.42, 0.86, easedFlight);
       backdropMat.opacity = redReveal;
 
       // Dynamic light sweep across brushed silver metal face right as title lands
@@ -552,14 +600,18 @@ export default function CinematicIntro({
       sweepLight.position.x = -18 + sweepP * 36;
       sweepLight.position.y = 2.5 + Math.sin(sweepP * Math.PI) * 3.0;
 
+      // Always keep base layout aligned to current viewport orientation
+      layoutTitleAt(layout.isPortrait);
+
       // ─── ACT IV: HERO REVEAL CHOREOGRAPHY ───
       const revealP = smoothstep(T_TITLE_LAND + 0.15, T_HERO_REVEAL + 0.4, t);
       if (revealP > 0) {
-        // Lift & shrink HARSH plate slightly upward toward top-left navbar logo slot
-        harshPlate.group.position.y = revealP * 5.2;
-        harshPlate.group.position.x =
-          -totalW / 2 + harshPlate.plateWidth / 2 - revealP * 7.5;
-        harshPlate.group.scale.setScalar(1 - revealP * 0.58);
+        // Gently scale & lift HARSH upward WITHOUT pushing left H off-screen!
+        const baseY = layout.isPortrait ? harshPlate.plateHeight * 0.68 : 0;
+        const baseX = layout.isPortrait ? 0 : -totalW / 2 + harshPlate.plateWidth / 2;
+        harshPlate.group.position.y = baseY + revealP * 3.8;
+        harshPlate.group.position.x = baseX * (1 - revealP * 0.25);
+        harshPlate.group.scale.setScalar(1 - revealP * 0.48);
         frontMetal.opacity = 1;
 
         // Swing PORTFOLIO letters shut one by one behind Harsh!
@@ -569,15 +621,13 @@ export default function CinematicIntro({
           lg.scale.setScalar(Math.max(0.001, 1 - lp));
         });
 
-        // Fade out WebGL crimson plane slightly as DOM crimson hero takes over seamlessly
+        // Fade out WebGL crimson plane seamlessly as DOM crimson hero takes over
         if (crimsonRef.current) {
           crimsonRef.current.style.opacity = `${revealP}`;
         }
         titleGroup.visible = revealP < 0.99;
         backdrop.visible = revealP < 0.99;
       } else {
-        harshPlate.group.position.y = 0;
-        harshPlate.group.position.x = -totalW / 2 + harshPlate.plateWidth / 2;
         harshPlate.group.scale.setScalar(1);
         portfolioObj.letterGroups.forEach((lg) => {
           lg.rotation.y = 0;

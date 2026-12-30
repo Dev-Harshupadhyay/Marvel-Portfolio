@@ -135,7 +135,7 @@ export function buildHarshCutoutPlate(
   const padX = 0.62;
   const padY = 0.64;
   const gap = 0.34;
-  const depth = 6.2;
+  const depth = 4.2;
 
   const glyphWidths: Record<string, number> = {
     H: 2.0,
